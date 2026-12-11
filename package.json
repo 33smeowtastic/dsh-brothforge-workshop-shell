@@ -1,0 +1,57 @@
+{
+  "name": "@brothforge/workshop-shell",
+  "version": "1.0.0",
+  "description": "Workshop Shell",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22",
+    "dsh": "0.2.2-rc.5"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./dist/client.js",
+    "./typert": "./server/typert.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./protocol": "./protocol.d.ts"
+  },
+  "files": [
+    "NOTICE.md",
+    "index.js",
+    "dist/client.js",
+    "dist/shell-activator.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "licenses/*.txt",
+    "server/*.js",
+    "src/bus.js",
+    "src/catalog.js",
+    "protocol.d.ts"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test",
+    "prepack": "npm run build",
+    "test:e2e": "node integration/e2e.mjs",
+    "test:chrome": "node integration/chrome.mjs",
+    "preview": "node integration/preview-server.mjs",
+    "scan": "node integration/scan.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.2",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}
