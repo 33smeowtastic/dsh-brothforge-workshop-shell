@@ -40,7 +40,7 @@ export function createManager(pluginManager,{entries=catalog,...sourceOptions}={
     const explicit=b?.running??b?.runtime?.running;
     return {id:entry.id,packageName:entry.packageName,installed,
       enabled:installed&&b.enabled===true,running:installed&&(typeof explicit==='boolean'?explicit:phaseIsRunning.has(phase)),
-      phase,installedVersion,latestVersion,updateAvailable:installed&&compareVersions(latestVersion,installedVersion)===1,sourceUnavailable};
+      phase,installedVersion,latestVersion,updateAvailable:installed&&Boolean(release?.kind)&&compareVersions(latestVersion,installedVersion)===1,sourceUnavailable};
   };
   const install=async(entry,source)=>{
     if(!isVersion(source.version))throw Error('No release version is configured for this plugin.');
@@ -66,6 +66,7 @@ export function createManager(pluginManager,{entries=catalog,...sourceOptions}={
         let application='applied';
         const source=current?.installed ? null : enabled ? await describe(entry) : null;
         if(enabled&&!current?.installed) {
+          if(!source?.kind)throw Error('Install this plugin through DSH or configure a source.');
           application=await install(entry,source);
           const next=(await read()).get(entry.packageName);
           if(next?.installed&&!next.enabled) application=stronger(application,await set(entry,true));
@@ -93,9 +94,9 @@ export function createManager(pluginManager,{entries=catalog,...sourceOptions}={
         const entry=entryFor(entries,id);
         const before=(await read()).get(entry.packageName);
         if(!before?.installed)throw Error('Enable the plugin before upgrading it.');
-        const source=archivePath!==undefined
-          ? {kind:'local',archivePath,version:targetVersion}
-          : await describe(entry);
+        if(archivePath!==undefined)throw Error('Use the configured release source.');
+        const source=await describe(entry);
+        if(!source?.kind)throw Error('Update this plugin through DSH or configure a source.');
         if(targetVersion!==undefined&&targetVersion!==source.version)throw Error('The requested version no longer matches the release.');
         if(compareVersions(source.version,before.version)!==1)throw Error('The target must be a newer version of this plugin.');
         let application=await install(entry,source);

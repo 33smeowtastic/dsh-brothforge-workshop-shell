@@ -9,7 +9,7 @@ const requests = {
   suiteStatus: null,
   setModuleEnabled: z.strictObject({id,enabled:z.boolean()}),
   removeModule: z.strictObject({id}),
-  upgradeModule: z.strictObject({id,archivePath:z.string().optional(),targetVersion:z.string().optional()}),
+  upgradeModule: z.strictObject({id,targetVersion:z.string().optional()}),
   setAppearance: z.record(z.string(),z.json()),
   artworkStatus: z.strictObject({revision:z.string().max(40).nullable()}),
   saveArtwork: z.strictObject({id:z.enum(['intro','dial']),image:z.string().max(16_777_280).nullable().optional(),

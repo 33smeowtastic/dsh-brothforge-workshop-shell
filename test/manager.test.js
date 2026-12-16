@@ -24,7 +24,7 @@ test('appearance, layout and future disposables preserve identity',()=>{
   bus.setAppearance({mode:'purple',fontScale:999});
   assert.equal(bus.getSnapshot().appearance.mode,a.mode);
   assert.equal(bus.getSnapshot().appearance.fontScale,130);
-  const dispose=bus.registerSettings('reminders',{title:{zh:'扩展',en:'Extension'},mount(){}});
+  const dispose=bus.registerSettings('pet',{title:{zh:'扩展',en:'Extension'},mount(){}});
   const disposeCard=bus.registerCard('sample',{title:{zh:'入口',en:'Entry'}});
   let signals=0;
   const stop=bus.subscribe(()=>signals++);
@@ -97,4 +97,42 @@ test('local install explicitly enables a newly installed stopped plugin',async()
   const {status}=await manager.setModuleEnabled({id:'dial',enabled:true});
   assert.deepEqual(toggles,[['@brothforge/dsh-dial',true]]);
   assert.equal(status.running,true);
+});
+
+test('only installed public packages can be toggled without a release source',async()=>{
+  const pet={name:'@local/meow-o-pet',version:'1.0.0-rc.1',installed:true,enabled:true};
+  const manager=createManager({
+    listBundles:async()=>[pet],
+    async setBundleEnabled(name,enabled){assert.equal(name,pet.name);pet.enabled=enabled;return {application:'applied'};},
+  });
+  const rows=await manager.suiteStatus();
+  assert.deepEqual(rows.map(row=>row.id),['intro','dial','particles','pet']);
+  assert.equal(rows[3].installed,true);
+  assert.equal(rows[3].updateAvailable,false);
+  await assert.rejects(manager.upgradeModule({id:'pet'}),/through DSH/);
+  await assert.rejects(manager.upgradeModule({id:'pet',archivePath:'unexpected.tgz'}),/configured/);
+  await assert.rejects(manager.setModuleEnabled({id:'intro',enabled:true}),/through DSH/);
+  await assert.rejects(manager.setModuleEnabled({id:'other',enabled:true}),/Unknown/);
+  await manager.setModuleEnabled({id:'pet',enabled:false});
+  assert.equal(pet.enabled,false);
+});
+test('only the desktop pet can use the larger archive budget',async()=>{
+  const cacheDirectory=await temp(),bytes=Buffer.from('synthetic archive fixture');
+  const sources=Object.fromEntries(['pet','intro'].map(id=>[id,{manifestUrl:'https://releases.example/'+id+'.json'}]));
+  let length=65;
+  const records=[];
+  const manager=createManager({
+    listBundles:async()=>records,
+    async installBundle(path,{expected}){
+      assert.equal(expected.name,'@local/meow-o-pet');
+      records.push({...expected,installed:true,enabled:true});return {application:'applied'};
+    },
+  },{cacheDirectory,sources,fetch:async url=>url.pathname.endsWith('.json')
+    ?Response.json({name:url.pathname==='/pet.json'?'@local/meow-o-pet':'@brothforge/dsh-intro',version:'1.0.0',archiveUrl:'./sample.tgz',sha256:hash(bytes)})
+    :new Response(bytes,{headers:{'content-length':String(length*1024*1024)}})});
+  await assert.rejects(manager.setModuleEnabled({id:'pet',enabled:true}),/size limit/);
+  length=48;
+  await assert.rejects(manager.setModuleEnabled({id:'intro',enabled:true}),/size limit/);
+  const {status}=await manager.setModuleEnabled({id:'pet',enabled:true});
+  assert.equal(status.enabled,true);
 });

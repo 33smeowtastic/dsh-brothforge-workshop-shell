@@ -4,7 +4,7 @@ import {homedir} from 'node:os';
 import {isAbsolute, resolve, extname, join} from 'node:path';
 import {isVersion} from '../src/catalog.js';
 const sha256 = value=>createHash('sha256').update(value).digest('hex');
-const maxArchive = 32*1024*1024;
+const archiveLimit = entry => (entry.packageName === '@local/meow-o-pet' ? 64 : 32)*1024*1024;
 const maxManifest = 64*1024;
 
 function urlFor(value,base) {
@@ -74,6 +74,7 @@ export function createSources({sources={},fetch:request=globalThis.fetch,cacheDi
       return {kind:'local',version,archivePath:source.archivePath,sha256:source.sha256};
     },
     async cacheArchive(entry,source) {
+      const maxArchive=archiveLimit(entry);
       let data;
       if(source.kind==='remote') {
         ({data}=await fetchBounded(source.url,maxArchive,request));

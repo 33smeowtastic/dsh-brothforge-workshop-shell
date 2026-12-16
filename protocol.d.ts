@@ -1,5 +1,4 @@
-export type WorkshopModuleId = 'intro' | 'dial' | 'particles' | 'members'
-  | 'reminders' | 'tasks' | 'ledger' | 'qa' | 'lazy-tools';
+export type WorkshopModuleId = 'intro' | 'dial' | 'particles' | 'pet';
 export type Label = Readonly<{ zh: string; en: string; ja?: string }>;
 export type PluginSource =
   | { archivePath: string; version?: string; sha256?: string }

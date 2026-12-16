@@ -3,7 +3,7 @@ import {fileURLToPath} from 'node:url';
 import {dirname,join} from 'node:path';
 import {build} from 'esbuild';
 const root = fileURLToPath(new URL('./', import.meta.url));
-const {name} = JSON.parse(await readFile(new URL('package.json', import.meta.url), 'utf8'));
+const {name,version} = JSON.parse(await readFile(new URL('package.json', import.meta.url), 'utf8'));
 const fontLicense=await readFile(new URL('licenses/Manrope-OFL.txt', import.meta.url),'utf8');
 const {outputFiles:[client],metafile} = await build({
   absWorkingDir:root, entryPoints:['src/client.js'], bundle:true, format:'cjs',
@@ -25,9 +25,9 @@ await build({
 
 // The classic script is also loaded from file://. Companion builds are included
 // as real DSH registration functions, not proxies or substitutes.
-const clients=[[name,'1.0.0',bundle]];
+const clients=[[name,version,bundle]];
 for(const id of ['intro','particles','dial']){
-  const sibling=join(dirname(root.replace(/[\\/]$/,'')),'brothforge-dsh-'+id);
+  const sibling=join(dirname(root.replace(/[\\/]$/,'')),'dsh-brothforge-'+id);
   try{
     const pkg=JSON.parse(await readFile(join(sibling,'package.json'),'utf8'));
     const code=await readFile(join(sibling,'dist','client.js'),'utf8');

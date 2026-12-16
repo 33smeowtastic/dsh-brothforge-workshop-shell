@@ -8,7 +8,7 @@ import {root,fixture,syntheticUpdate,names,archivePath} from './fixture.mjs';
 export async function preview(){
   const host=await fixture();
   for(const id of ['intro','particles','dial']){
-    await host.manager.installBundle(archivePath(id),{expected:{name:names[id],version:'1.0.0'}});
+    await host.manager.installBundle(archivePath(id),{expected:{name:names[id],version:'1.0.1'}});
   }
   const update=await syntheticUpdate(host.dir);
   const html=await readFile(new URL('./preview.html',import.meta.url));
@@ -55,7 +55,7 @@ export async function preview(){
     dir:host.dir,
     calls:host.manager.calls,
     versions:()=>[...host.manager.records.values()].map(({name,version,enabled})=>[name,version,enabled]),
-    releaseUpdate(){host.sources.particles={archivePath:update,version:'1.0.1'};},
+    releaseUpdate(){host.sources.particles={archivePath:update,version:'1.0.2'};},
     openLatest(){return host.sources.particles.version;},
     close:()=>new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve())),
   };

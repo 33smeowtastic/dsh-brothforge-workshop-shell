@@ -1,12 +1,12 @@
 {
   "name": "@brothforge/workshop-shell",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Workshop Shell",
   "type": "module",
   "license": "MIT",
   "engines": {
     "node": ">=22",
-    "dsh": "0.2.2-rc.5"
+    "dsh": "0.3.0-rc.2"
   },
   "exports": {
     ".": "./index.js",

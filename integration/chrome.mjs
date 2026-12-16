@@ -6,7 +6,7 @@ import {chromium} from 'playwright-core';
 import {root,names} from './fixture.mjs';
 import {preview} from './preview-server.mjs';
 
-const fixture=await preview(), evidence=join(root,'evidence','v1.0.0');
+const fixture=await preview(), evidence=join(root,'evidence','v1.1.0');
 await mkdir(evidence,{recursive:true});
 const temp=join(fixture.dir,'chrome');
 await mkdir(temp,{recursive:true});
@@ -87,7 +87,7 @@ async function bottom(page,width,theme){
     });
     const style=getComputedStyle(node),card=getComputedStyle(left.firstElementChild);
     const buttons=[...node.querySelectorAll('.bfs-settings-colors > button,.bfs-settings-color-buttons > button,.bfs-settings-cap-row > button')];
-    const moduleRows=[...node.querySelectorAll('.bfs-settings-plugin-row')].map(row=>{
+    const moduleRows=[...node.querySelectorAll('.bfs-settings-plugin-row:not([hidden])')].map(row=>{
       const name=row.querySelector('.bfs-settings-plugin-name').getBoundingClientRect(),toggle=row.querySelector('input').getBoundingClientRect();
       return Math.abs((name.y+name.height/2)-(toggle.y+toggle.height/2))<1&&toggle.width===40&&toggle.height===32;
     });
@@ -101,6 +101,7 @@ async function bottom(page,width,theme){
   assert.equal(stats.card,theme==='dark'?'rgb(32, 32, 32)':'rgb(250, 250, 250)');
   assert.equal(stats.radius,'12px');
   assert.equal(stats.sameBackground,true);
+  assert.equal(stats.moduleRows.length,3);
   assert.ok(stats.moduleRows.every(Boolean));
   alignment[width+'/'+theme]=stats.ends;
 }
@@ -210,10 +211,54 @@ try{
   console.log('Chrome '+browser.version());
   const page=await assertNetAndOpen(1200,800);
   await skip(page);
-  assert.equal(await page.locator('[data-module]').count(),3);
+  assert.deepEqual(await page.locator('[data-module]').evaluateAll(rows=>rows.map(row=>row.dataset.module)),['intro','dial','particles','pet']);
+  assert.equal(await page.locator('[data-module]:visible').count(),3);
+  assert.equal(await page.getByRole('tablist').count(),0);
+  // Add a test-only installed state for the optional settings slot.
+  const showPet=async route=>{
+    const reply=await route.fetch(),json=await reply.json();
+    if(route.request().postDataJSON().method==='brothforgeShell/suiteStatus'){
+      const pet=json.value.find(entry=>entry.id==='pet');
+      Object.assign(pet,{installed:true,installedVersion:'1.0.0',enabled:true,running:true});
+    }
+    await route.fulfill({response:reply,json});
+  };
+  await page.route('**/rpc',showPet);
+  await page.evaluate(()=>{
+    window.dispatchEvent(new Event('focus'));
+    window.releasePet=window.__BROTHFORGE_WORKSHOP_SHELL__.registerSettings('pet',{
+      title:{zh:'桌宠',en:'Desktop pet'},mount(node){
+        const field=document.createElement('input');field.id='pet-draft';node.append(field);
+        field.oninput=()=>field.setAttribute('data-bs-unsaved','');
+        return ()=>field.remove();
+      }
+    });
+  });
+  const tab=page.locator('[data-settings-section=pet]');
+  await tab.click();
+  await page.locator('#pet-draft').fill('draft');
+  await tab.press('ArrowLeft');
+  await toggle(page,'pet').click();
+  await page.getByText('请先保存或撤销桌宠台词的修改。').waitFor();
+  assert.equal(await toggle(page,'pet').isChecked(),true);
+  await page.locator('[data-settings-section=general]').press('ArrowRight');
+  assert.equal(await page.locator('#pet-draft').inputValue(),'draft');
+  assert.equal(await tab.getAttribute('aria-selected'),'true');
+  for(const width of [320,390]){
+    await page.setViewportSize({width,height:844});
+    assert.ok((await tab.boundingBox()).height>=44);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  await page.setViewportSize({width:1200,height:800});
+  await page.unroute('**/rpc',showPet);
+  await page.evaluate(()=>{window.releasePet();window.dispatchEvent(new Event('focus'));});
+  await row(page,'pet').waitFor({state:'hidden'});
+  await page.locator('.bfs-settings-plugins').waitFor();
+  assert.equal(await page.locator('#pet-draft').count(),0);
+  assert.equal(await page.getByRole('tablist').count(),0);
   assert.equal(await page.locator('select').count(),0);
   assert.deepEqual(fixture.versions().map(([name])=>name),[names.shell,...ids.map(id=>names[id])]);
-  await expected(version(page,'intro'),'v1.0.0');
+  await expected(version(page,'intro'),'v1.0.1');
   await verifyDefaults(page);
   await characters(page).first().fill('10 01');
   await toggle(page,'particles').click();
@@ -256,12 +301,6 @@ try{
   console.log('PASS packaged clients, isolated switches, palette guard, language tracks and live audio controls');
 
   // Evidence comes from new contexts before exposing the update or entering test text.
-  const dark=await assertNetAndOpen(1200,800);
-  await skip(dark);
-  await verifyDefaults(dark);
-  await dark.locator('[data-spinning-mark]').waitFor({state:'attached'});
-  await bottom(dark,1200,'dark');
-  await shot(dark,'dark-1200x800-shell-settings.png');
   const wide=await assertNetAndOpen(1440,900);
   await skip(wide);await verifyDefaults(wide);await bottom(wide,1440,'dark');
   await wide.close();
@@ -283,6 +322,12 @@ try{
   await mobile.close();
   console.log('PASS clean defaults, intrinsic desktop columns '+JSON.stringify(alignment)+' and 390px settings navigation and scroll');
 
+  const dark=await assertNetAndOpen(1200,800);
+  await skip(dark);
+  await verifyDefaults(dark);
+  await dark.locator('[data-spinning-mark]').waitFor({state:'attached'});
+  await bottom(dark,1200,'dark');
+  await shot(dark,'dark-1200x800-shell-settings.png');
   await stage(dark);
   await stageGeometry(dark,false);
   assert.equal((await pixels(dark)).any,0);
@@ -297,19 +342,20 @@ try{
   await settings(dark);
   fixture.releaseUpdate();
   await dark.evaluate(()=>window.dispatchEvent(new Event('focus')));
-  await expected(version(dark,'particles'),'v1.0.0 → v1.0.1');
+  await expected(version(dark,'particles'),'v1.0.1 → v1.0.2');
   const count=fixture.calls.length;
-  await row(dark,'particles').getByRole('button',{name:'更新到 v1.0.1'}).click();
-  await expected(version(dark,'particles'),'v1.0.1');await verifyDefaults(dark);
-  assert.deepEqual(fixture.calls.slice(count),[['install',names.particles,'1.0.1']]);
+  await row(dark,'particles').getByRole('button',{name:'更新到 v1.0.2'}).click();
+  await expected(version(dark,'particles'),'v1.0.2');await verifyDefaults(dark);
+  assert.deepEqual(fixture.calls.slice(count),[['install',names.particles,'1.0.2']]);
   console.log('PASS dark/light dial palettes, centered opening, live handoff geometry, final-lock reversal, live cursor colors and HTTP update');
 
+  await dark.close();
   const file=await assertNetAndOpen(1200,800,{file:true});
   await skip(file);
   await verifyDefaults(file);
   // File preview exercises an in-memory upgrade and isolates enablement without network.
-  await row(file,'particles').getByRole('button',{name:'更新到 v1.0.1'}).click();
-  await expected(version(file,'particles'),'v1.0.1');
+  await row(file,'particles').getByRole('button',{name:'更新到 v1.0.2'}).click();
+  await expected(version(file,'particles'),'v1.0.2');
   await toggle(file,'particles').click();
   await module(file,'particles').waitFor({state:'detached'});
   await enable(file,'particles');

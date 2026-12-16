@@ -1,19 +1,13 @@
-export const MODULE_IDS = Object.freeze(['intro','dial','particles','members','reminders','tasks','ledger','qa','lazy-tools']);
+const release = (id, zh, en, packageName = '@brothforge/dsh-'+id, latestVersion = '1.0.1') =>
+  Object.freeze({id, packageName, title:Object.freeze({zh,en}), latestVersion, visible:true});
 
-const release = (id, zh, en) => Object.freeze({
-  id, packageName: '@brothforge/dsh-'+id, title: Object.freeze({zh,en}),
-  latestVersion: '1.0.0', visible: true,
-});
-
-// Use stable protocol identifiers for future integrations without adding UI rows.
 export const catalog = Object.freeze([
   release('intro','开场动画','Opening Animation'),
-  release('particles','字符背景','Character Field'),
   release('dial','机械转盘','Mechanical Dial'),
-  ...MODULE_IDS.slice(3).map(id=>Object.freeze({
-    id, packageName:'@brothforge/dsh-'+id, latestVersion:null, visible:false,
-  })),
+  release('particles','字符背景','Character Field'),
+  release('pet','桌宠','Desktop pet','@local/meow-o-pet','1.0.0'),
 ]);
+export const MODULE_IDS = Object.freeze(catalog.map(entry=>entry.id));
 
 const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([\da-z-]+(?:\.[\da-z-]+)*))?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?$/i;
 export const isVersion = value => {

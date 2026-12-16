@@ -7,7 +7,7 @@ import {cacheDir,names,root,archivePath,unpack} from './fixture.mjs';
 const omitted=new Set(['.git','node_modules','.npm','.cache']);
 const trustedShellArchive=await readFile(archivePath('shell'));
 const privateTerms=[
-  'lux'+'_f','Deep'+'Seek Harness.exe','@local/'+'brothforge',
+  ...(process.env.PRIVATE_SCAN_TERMS??'').split(',').map(s=>s.trim()).filter(Boolean),'Deep'+'Seek Harness.exe','@local/'+'brothforge',
   'Antigra'+'vity','auto'+'loop','Mn'+'emon','24'+'Tiles',
   're'+'mielle','黑'+'猫','工'+'单','客户'+'档案','群'+'公告','资料'+'库密码',
 ].map(value=>value.toLowerCase());
@@ -35,7 +35,7 @@ const pngExpected=new Map([
   ['dark-1200x800-coordinated-stage.png',[1200,800]],
   ['dark-390x844-shell-mobile.png',[390,844]],
   ['dark-1200x800-intro-centered.png',[1200,800]],
-  ['dark-1200x800-intro-inverted-before-lock.png',[1200,800]],
+  ['dark-1200x800-intro-before-lock.png',[1200,800]],
   ['file-preview-direct-open.png',[1200,800]],
 ]);
 const reviewedMedia=new Map([
@@ -50,7 +50,7 @@ const reviewedMedia=new Map([
 const pngChunks=new Set(['IHDR','PLTE','IDAT','IEND','sRGB','gAMA','cHRM','pHYs','tRNS','sBIT','bKGD','cICP','iCCP']);
 function inspectPng(id,file,bytes){
   assert.equal(id,'shell');
-  assert.match(file,/^evidence[\\/]v1\.0\.0[\\/]/);
+  assert.match(file,/^evidence[\\/]v1\.1\.0[\\/]/);
   const filename=file.split(/[\\/]/).at(-1);
   const expected=pngExpected.get(filename);
   assert.ok(expected);

@@ -35,7 +35,7 @@ function memoryHost(builds){
   const bundles=()=>Array.from(installed,([name,record])=>({name,...record}));
   const describe=id=>{
     const name=prefix+id,version=releases.get(name)??null,record=installed.get(name);
-    const latestVersion=id==='particles'&&record?.version==='1.0.0'?'1.0.1':record?.version??version;
+    const latestVersion=id==='particles'&&record?.version==='1.0.1'?'1.0.2':record?.version??version;
     return {id,packageName:name,installed:Boolean(record),enabled:record?.enabled===true,running:record?.enabled===true,
       installedVersion:record?.version??null,latestVersion,sourceUnavailable:!version,
       phase:record?.enabled?'running':record?'stopped':null,updateAvailable:Boolean(record&&record.version!==latestVersion)};

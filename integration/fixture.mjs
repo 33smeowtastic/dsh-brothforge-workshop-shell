@@ -14,9 +14,9 @@ export async function cacheDir(){
   await mkdir(cache,{recursive:true});
   return mkdtemp(join(cache,'fixture-'));
 }
-export const archiveName=(id,version='1.0.0')=>names[id].slice(1).replace('/','-')+'-'+version+'.tgz';
+export const archiveName=(id,version=id==='shell'?'1.1.0':'1.0.1')=>names[id].slice(1).replace('/','-')+'-'+version+'.tgz';
 export function archivePath(id){
-  return resolve(root,'..',names[id].replace('@brothforge/','brothforge-'),'dist',archiveName(id));
+  return resolve(root,...(id==='shell'?[]:['..','dsh-brothforge-'+id]),'dist',archiveName(id));
 }
 export function run(command,args,options={}){
   const result=spawnSync(command,args,{encoding:'utf8',windowsHide:true,maxBuffer:4*1024*1024,...options});
@@ -47,12 +47,12 @@ export async function unpack(archive,to){
 export async function syntheticUpdate(dir){
   if(!npm)throw Error('Run through the npm script so npm_execpath is set.');
   const from=await unpack(archivePath('particles'),join(dir,'release'));
-  const pkg={...from.pkg,version:'1.0.1'};
+  const pkg={...from.pkg,version:'1.0.2'};
   await writeFile(join(from.path,'package.json'),JSON.stringify(pkg,null,2)+'\n');
   run(process.execPath,[npm,'pack','--offline','--ignore-scripts','--json','--pack-destination',dir],{
     cwd:from.path,env:{...process.env,npm_config_cache:join(root,'.npm')},
   });
-  return join(dir,archiveName('particles','1.0.1'));
+  return join(dir,archiveName('particles','1.0.2'));
 }
 const fakeProtocol= 'data:text/javascript,'+encodeURIComponent(
   'export class TypertRemoteService { constructor(ctx,name){this.ctx=ctx;this.name=name;} } export function Remote() {}');
@@ -90,7 +90,7 @@ export class MockPluginManager {
 export async function fixture(){
   const dir=await cacheDir();
   const manager=new MockPluginManager(dir);
-  await manager.installBundle(archivePath('shell'),{expected:{name:names.shell,version:'1.0.0'}});
+  await manager.installBundle(archivePath('shell'),{expected:{name:names.shell,version:'1.1.0'}});
   const ctx={pluginManager:manager,invocation:{peer:{principal:{kind:'owner'}}}};
   const sources=Object.fromEntries(['intro','particles','dial'].map(id=>[id,{archivePath:archivePath(id)}]));
   const shell=new (manager.records.get(names.shell).server.default)(ctx,{sources,cacheDirectory:join(dir,'archives')});

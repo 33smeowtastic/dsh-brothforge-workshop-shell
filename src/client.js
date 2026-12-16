@@ -20,6 +20,7 @@ const names=['信号绿','莓红','霓虹青','暗红','紫色','浅蓝','粉色
 const english=['Signal green','Berry','Cyan','Wine','Violet','Sky','Pink','Orange'];
 const japanese=['シグナルグリーン','ベリー','シアン','深紅','紫','空色','ピンク','オレンジ'];
 const icons={
+  pet:['1000001','1100011','1111111','1000001','1010101','1000001','0111110'],
   intro:['0011100','0110110','1101011','1011101','1101011','0110110','0011100'],
   dial:['0011100','0100010','1011101','1010101','1011101','0100010','0011100'],
   particles:['1000111','1000101','1000101','0000000','1110001','1010001','1110001'],
@@ -64,12 +65,13 @@ function titleMark(){
   return wrap.firstElementChild;
 }
 const tags={zh:'zh-CN',en:'en',ja:'ja'};
-const moduleJapanese={intro:'オープニングアニメーション',particles:'文字背景',dial:'メカニカルダイヤル'};
+const moduleJapanese={pet:'デスクトップペット',intro:'オープニングアニメーション',particles:'文字背景',dial:'メカニカルダイヤル'};
 const feedback={
   loading:['正在读取安装状态…','Reading installation state…','インストール状態を確認中…'],
   pending:['应用中…','Applying…','適用中…'],
   offline:['无法读取安装状态。','Could not read installation state.','インストール状態を確認できません。'],
   restart:['DSH 要求重启后应用该变更。','DSH will apply this change after a restart.','DSH の再起動後に変更が適用されます。'],
+  draft:['请先保存或撤销桌宠台词的修改。','Save or discard your pet dialogue edits first.','先にペットのセリフの変更を保存または取り消してください。'],
   failed:['操作未完成。请确认插件源和 DSH 状态。','The operation did not finish. Check the source and DSH status.','操作を完了できません。プラグインの取得元と DSH を確認してください。'],
 };
 let settingsSequence=0;
@@ -92,11 +94,57 @@ export function mountSettings(node,{bus,call,audio}){
   header.append(heading,kicker,back);
   const grid=el('div','bfs-settings-grid');
   const left=el('div','bfs-settings-stack'),right=el('div','bfs-settings-stack');grid.append(left,right);
-  const extra=el('div','bfw-extension-groups');
   const credit=el('footer','bfs-settings-credit'),link=el('a',null,'@Brothforge / 骨汤造物所');
   Object.assign(link,{href:'https://www.brothforge.com/',target:'_blank',rel:'noopener noreferrer'});
   credit.append(link);
-  sheet.append(header,grid,extra,credit);root.append(sheet);node.replaceChildren(root);
+  const rail=el('nav','bfs-sections');
+  rail.setAttribute('role','tablist');
+  bind.push(()=>rail.setAttribute('aria-label',t('工坊设置','Workshop settings','工房の設定')));
+  const pet=el('section');
+  const sections=[
+    ['general',grid,['常规设置','General','基本設定']],
+    ['pet',pet,['桌宠','Desktop pet','ペット']],
+  ];
+  const tabs=new Map();
+  let selected='general';
+  function switchTo(key,clicked=false){
+    if(!tabs.has(key)||tabs.get(key).hidden)key='general';
+    if(clicked&&message==='draft'){message=null;drawStatus();}
+    if(clicked&&key!==selected&&current.appearance.effects)audio?.playDetent(1);
+    if(clicked&&selected!==key)header.scrollIntoView({block:'nearest'});
+    selected=key;
+    root.dataset.section=key;
+    for(const [name,panel] of sections){
+      const on=key===name,tab=tabs.get(name);
+      tab.tabIndex=on?0:-1;
+      tab.setAttribute('aria-selected',String(on));
+      panel.hidden=!on;
+      if(on&&clicked)tab.focus({preventScroll:true});
+    }
+    for(const slot of root.querySelectorAll('[data-plugin-settings]')){
+      const active=!slot.closest('[role=tabpanel]')?.hidden;
+      slot.dispatchEvent(new CustomEvent('bfw:visible',{detail:active}));
+      if(active)slot.dispatchEvent(new Event('bfw:refresh',{bubbles:true}));
+    }
+  }
+  for(const [name,panel,label] of sections){
+    const tab=local(button('bfs-section'),label);
+    tab.id=id+'-tab-'+name;
+    tab.dataset.settingsSection=name;panel.id=id+'-section-'+name;
+    tab.setAttribute('role','tab');panel.setAttribute('role','tabpanel');
+    tab.setAttribute('aria-controls',panel.id);panel.setAttribute('aria-labelledby',tab.id);
+    tab.hidden=name!=='general';
+    tab.onclick=()=>switchTo(name,true);
+    rail.append(tab);tabs.set(name,tab);
+  }
+  rail.onkeydown=e=>{
+    if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
+    const visible=[...tabs.values()].filter(tab=>!tab.hidden),i=visible.indexOf(e.target),n=visible.length;
+    if(i===-1)return;
+    const next={Home:0,End:n-1,ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n}[e.key];
+    if(next!=null){e.preventDefault();visible[next].click();}
+  };
+  sheet.append(header,rail,...sections.map(([,panel])=>panel),credit);root.append(sheet);node.replaceChildren(root);
   const stopMark=animateSettingsMark(mark);
   function group(column,key,labels,{hint,action}={}){
     const box=el('section','bfs-settings-group');
@@ -111,11 +159,12 @@ export function mountSettings(node,{bus,call,audio}){
   }
   function resetButton(){
     const control=button();
-    control.append(svgIcon(paths.reset,13),local(el('span'),['重置','Reset','リセット']));
+    titleButton(control,['重置','Reset','リセット']);
+    control.append(svgIcon(paths.reset,13));
     return control;
   }
   const plugins=group(left,'plugins',['工坊功能模块','Workshop modules','工房の機能モジュール'],{hint:[
-    '关闭开关即可停用对应插件。','Turn a switch off to stop its plugin.','スイッチをオフにすると、そのプラグインが停止します。',
+    '停用后可卸载。','Turn off a plugin to uninstall it.','停止後にアンインストールできます。',
   ]});
   plugins.classList.add('bfs-settings-plugins');
   const list=el('ul');plugins.append(list);
@@ -189,6 +238,9 @@ export function mountSettings(node,{bus,call,audio}){
   }
   async function change(method,args){
     if(!ready||pending!==null)return;
+    if(args.id==='pet'&&pet.querySelector('[data-bs-unsaved]')){
+      message='draft';error=false;drawStatus();return;
+    }
     pending=args.id;sequence++;message='pending';error=false;drawStatus();
     try{
       const result=await call(method,args);
@@ -252,31 +304,25 @@ export function mountSettings(node,{bus,call,audio}){
   const particleBody=el('div');particles.append(particleBody);
   const hardwareTitle=hardware.querySelector('h3');
   const slots=new Map();
-  const position={intro:hardware,dial:hardware,particles:particleBody};
+  const position={intro:hardware,dial:hardware,particles:particleBody,pet};
   function drawSlots(){
     const available=new Map(current.settings.map(slot=>[slot.id,slot]));
     for(const [key,item] of slots){
       if(available.get(key)===item.slot)continue;
       item.cleanup?.();item.target.remove();slots.delete(key);
     }
-    for(const key of new Set(['dial','intro','particles',...available.keys()])){
+    for(const key of ['dial','intro','particles','pet']){
       const slot=available.get(key);
       if(!slot)continue;
       let item=slots.get(key);
       if(!item){
         const target=el('div');target.dataset.pluginSettings=key;
         if(key==='dial')hardware.insertBefore(target,slots.get('intro')?.target??null);
-        else (position[key]??extra).append(target);
-        const title=position[key]?null:el('h3');
-        if(title){
-          target.classList.add('bfs-settings-group');
-          const cap=el('header','bfs-settings-cap');cap.append(title);target.append(cap);
-        }
+        else position[key].append(target);
         const content=el('div');target.append(content);
-        item={slot,target,title};slots.set(key,item);
+        item={slot,target};slots.set(key,item);
         item.cleanup=slot.mount(content,bus);
       }
-      if(item.title)item.title.textContent=t(slot.title.zh,slot.title.en,slot.title.ja);
     }
     particleReset.disabled=!available.get('particles')?.reset;
     replay.disabled=!available.get('intro')?.replay;
@@ -286,7 +332,9 @@ export function mountSettings(node,{bus,call,audio}){
     hardware.hidden=!intro&&!dial;
     hardwareTitle.textContent=hardwareLabel();
     drawArtwork();
-    extra.hidden=![...available.keys()].some(key=>!position[key]);
+    tabs.get('pet').hidden=!available.has('pet');
+    rail.hidden=!available.has('pet');
+    switchTo(selected);
   }
 
   const colorsRow=el('div','bfs-settings-row bfs-settings-colors'),colorButtons=el('div','bfs-settings-color-buttons');
@@ -438,10 +486,14 @@ export function mountSettings(node,{bus,call,audio}){
     global.checked=a.global;range.value=a.fontScale;value.textContent=a.fontScale+'%';
     drawPalette();drawSound();drawStatus();
   }
+  let slotUpdate=false;
   const stop=bus.subscribe(()=>{
     const before=current;current=bus.getSnapshot();
     if(current.appearance!==before.appearance)drawAppearance();
-    if(current.settings!==before.settings||current.appearance.language!==before.appearance.language)drawSlots();
+    if(!slotUpdate&&(current.settings!==before.settings||current.appearance.language!==before.appearance.language)){
+      slotUpdate=true;
+      queueMicrotask(()=>{slotUpdate=false;if(!disposed)drawSlots();});
+    }
   });
   const stopAudio=audio?.subscribe(drawSound);
   const stopArtwork=bus.artwork?.subscribe(drawArtwork);
